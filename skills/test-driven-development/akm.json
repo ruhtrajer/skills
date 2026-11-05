@@ -2,7 +2,7 @@
   "name": "test-driven-development",
   "description": "Use when implementing any feature or bugfix, before writing implementation code",
   "tags": [],
-  "core": false,
+  "core": true,
   "triggers": {},
   "source": "https://github.com/obra/superpowers/tree/main/skills/test-driven-development"
 }
