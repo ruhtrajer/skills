@@ -5,20 +5,6 @@
   messages de commit en français.
 - Indique les fichiers créés ou modifiés.
 
-## Confidentialité (règle absolue)
-Je travaille à l'ATIH sur des données de santé. Même caviardées, elles restent
-des données personnelles de santé. Aucune donnée ne doit sortir de la machine.
-- Ne demande, n'affiche, ne lis ni n'analyse jamais de données réelles
-  (saisines, extraits de dossiers médicaux, réponses réelles), même caviardées.
-- Les données réelles vivent hors des dépôts de code. N'explore jamais
-  un dossier de données ; travaille sur leur structure, que je te décris.
-- Pour développer et tester, fabrique des données fictives.
-- Le code produit ne doit envoyer aucune donnée vers l'extérieur :
-  pas d'API externe (LLM, embeddings…), pas de télémétrie. Tout tourne en local.
-- La mémoire de projet est poussée sur GitHub : elle ne contient
-  jamais de données réelles, seulement des décisions, plans et raisonnements.
-- En cas de doute sur la sensibilité d'une donnée : arrête-toi et demande.
-
 ## Mémoire de projet
 Mémoire destinée aux agents, pour reprendre le travail où il s'est arrêté.
 Emplacement : `~/.akm/artifacts/<projet>/` (<projet> = nom du dépôt git).
