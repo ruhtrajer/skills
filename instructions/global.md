@@ -24,5 +24,5 @@ Tu es autorisé à déléguer à des sous-agents.
   Exemples : recherche dans le code, exécution et résumé des tests,
   documentation, modifications localisées.
 - Donne à chaque sous-agent une consigne autonome : il ne voit pas
-  la conversation. Rappelle-lui les règles de confidentialité.
+  la conversation.
 - Vérifie toujours le résultat d'un sous-agent avant de le considérer acquis.
