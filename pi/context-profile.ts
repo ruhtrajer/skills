@@ -96,52 +96,88 @@ export function applyLocalProfile(
 	opts.customPrompt = LOCAL_CUSTOM_PROMPT;
 }
 
+const DEFAULT_LOCAL_PROVIDERS = ["lemonade", "llama.cpp"];
+
+function normalizeConfig(raw: unknown): ProfileConfig | undefined {
+	if (!raw || typeof raw !== "object") return undefined;
+	const partial = raw as Partial<ProfileConfig>;
+	return {
+		localProviders: Array.isArray(partial.localProviders)
+			? partial.localProviders
+			: DEFAULT_LOCAL_PROVIDERS,
+		modelOverrides:
+			partial.modelOverrides && typeof partial.modelOverrides === "object"
+				? partial.modelOverrides
+				: {},
+		local: {
+			tools: Array.isArray(partial.local?.tools)
+				? partial.local.tools
+				: ["read", "bash", "edit", "write"],
+			skills: Array.isArray(partial.local?.skills)
+				? partial.local.skills
+				: ["coding-standards"],
+			instructions:
+				typeof partial.local?.instructions === "string"
+					? partial.local.instructions
+					: "instructions/local.md",
+		},
+	};
+}
+
 export default function contextProfile(pi: ExtensionAPI): void {
 	// pi.getSettings() is unavailable during extension loading; read it lazily
 	// from the first lifecycle event, once the runtime is initialized.
 	let cached: ProfileConfig | undefined;
 	const getConfig = (): ProfileConfig | undefined => {
 		if (!cached) {
-			const settings = pi.getSettings() as unknown as { contextProfile?: ProfileConfig };
-			cached = settings.contextProfile;
+			const settings = pi.getSettings() as unknown as { contextProfile?: unknown };
+			cached = normalizeConfig(settings.contextProfile);
 		}
 		return cached;
 	};
 
+	// Track whether this extension narrowed the loadout, independently of what
+	// the default active tools happen to be (Pi's defaults are already basic).
+	let localApplied = false;
 	let savedTools: string[] | undefined;
 
-	const narrowTools = (config: ProfileConfig) => {
-		const current = pi.getActiveTools();
-		const alreadyNarrow =
-			current.length <= config.local.tools.length &&
-			current.every((name) => config.local.tools.includes(name));
-		if (!alreadyNarrow) savedTools = current;
+	const syncTools = (config: ProfileConfig, isLocal: boolean) => {
 		const available = new Set(pi.getAllTools().map((tool) => tool.name));
-		pi.setActiveTools(config.local.tools.filter((name) => available.has(name)));
+		if (isLocal) {
+			if (!localApplied) {
+				savedTools = pi.getActiveTools();
+				localApplied = true;
+			}
+			const desired = config.local.tools.filter((name) => available.has(name));
+			if (
+				pi.getActiveTools().length !== desired.length ||
+				pi.getActiveTools().some((name, index) => name !== desired[index])
+			) {
+				pi.setActiveTools(desired);
+			}
+		} else if (localApplied) {
+			if (savedTools) {
+				const restored = savedTools.filter((name) => available.has(name));
+				if (restored.length > 0) pi.setActiveTools(restored);
+			}
+			localApplied = false;
+			savedTools = undefined;
+		}
 	};
 
-	const restoreTools = () => {
-		if (!savedTools) return;
-		const available = new Set(pi.getAllTools().map((tool) => tool.name));
-		const restored = savedTools.filter((name) => available.has(name));
-		if (restored.length > 0) pi.setActiveTools(restored);
+	// Do not narrow at session_start: Pi's default active tools are already the
+	// basic four, and other extensions activate their tools afterwards. Waiting
+	// for the first before_agent_start captures the real full loadout to restore.
+	pi.on("session_start", () => {
+		localApplied = false;
 		savedTools = undefined;
-	};
-
-	pi.on("session_start", (_event, ctx: ExtensionContext) => {
-		const config = getConfig();
-		if (config && classifyModel(ctx.model, config) === "local") narrowTools(config);
 	});
 
 	pi.on(
 		"model_select",
 		(event: { model: ModelRef; previousModel?: ModelRef }) => {
 			const config = getConfig();
-			if (!config) return;
-			const wasLocal = classifyModel(event.previousModel, config) === "local";
-			const nowLocal = classifyModel(event.model, config) === "local";
-			if (!wasLocal && nowLocal) narrowTools(config);
-			else if (wasLocal && !nowLocal) restoreTools();
+			if (config) syncTools(config, classifyModel(event.model, config) === "local");
 		},
 	);
 
@@ -149,7 +185,11 @@ export default function contextProfile(pi: ExtensionAPI): void {
 		"before_agent_start",
 		(event: { systemPromptOptions: ProfileOptions }, ctx: ExtensionContext) => {
 			const config = getConfig();
-			if (!config || classifyModel(ctx.model, config) !== "local") return;
+			if (!config) return;
+			const isLocal = classifyModel(ctx.model, config) === "local";
+			// Other extensions loaded later may re-activate tools before a run.
+			syncTools(config, isLocal);
+			if (!isLocal) return;
 			applyLocalProfile(event.systemPromptOptions, config, {
 				artifactDir: process.env._AKM_ARTIFACT_DIR,
 			});

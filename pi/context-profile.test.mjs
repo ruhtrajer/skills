@@ -107,6 +107,91 @@ test("contextProfile ne lit les réglages qu'après le chargement de l'extension
 	assert.equal(opts.skills.length, 1);
 });
 
+test("la réduction est différée au premier tour pour capturer les outils activés par les autres extensions", () => {
+	const allTools = ["read", "bash", "edit", "write", "web_search", "subagent"];
+	const piDefaults = ["read", "bash", "edit", "write"];
+	const handlers = {};
+	const activeTools = [...piDefaults];
+	let model = lemonade;
+	const pi = {
+		on: (name, handler) => { (handlers[name] ??= []).push(handler); return pi; },
+		getSettings: () => ({ contextProfile: config }),
+		getActiveTools: () => [...activeTools],
+		getAllTools: () => allTools.map((name) => ({ name })),
+		setActiveTools: (names) => { activeTools.splice(0, activeTools.length, ...names); },
+	};
+	contextProfile(pi);
+	const ctx = () => ({ model, cwd: "/tmp/project" });
+
+	for (const h of handlers.session_start) h({}, ctx());
+	assert.deepEqual(activeTools, piDefaults);
+	// Les autres extensions activent leurs outils après notre session_start.
+	activeTools.splice(0, activeTools.length, ...allTools);
+	for (const h of handlers.before_agent_start) h({ systemPromptOptions: makeOpts() }, ctx());
+	assert.deepEqual(activeTools, config.local.tools);
+
+	model = copilot;
+	for (const h of handlers.model_select) h({ model: copilot, previousModel: lemonade }, ctx());
+	assert.deepEqual(activeTools, allTools);
+});
+
+test("bascule local→distant restaure une liste d'outils plus petite que la liste locale", () => {
+	const allTools = ["read", "bash", "edit", "write", "web_search"];
+	const initialActive = ["read", "bash"];
+	const handlers = {};
+	const activeTools = [...initialActive];
+	let model = lemonade;
+	const pi = {
+		on: (name, handler) => { (handlers[name] ??= []).push(handler); return pi; },
+		getSettings: () => ({ contextProfile: config }),
+		getActiveTools: () => [...activeTools],
+		getAllTools: () => allTools.map((name) => ({ name })),
+		setActiveTools: (names) => { activeTools.splice(0, activeTools.length, ...names); },
+	};
+	contextProfile(pi);
+	const ctx = () => ({ model, cwd: "/tmp/project" });
+
+	for (const h of handlers.session_start) h({}, ctx());
+	for (const h of handlers.before_agent_start) h({ systemPromptOptions: makeOpts() }, ctx());
+	assert.deepEqual(activeTools, config.local.tools);
+	model = copilot;
+	for (const h of handlers.model_select) h({ model: copilot, previousModel: lemonade }, ctx());
+	assert.deepEqual(activeTools, initialActive);
+});
+
+test("before_agent_start réapplique les outils locaux si une autre extension les a réactivés", () => {
+	const h = createHarness();
+	for (const handler of h.handlers.session_start) handler({}, h.ctx());
+	for (const handler of h.handlers.before_agent_start) handler({ systemPromptOptions: makeOpts() }, h.ctx());
+	assert.deepEqual(h.activeTools, config.local.tools);
+
+	h.activeTools.push("web_search", "subagent");
+	const opts = makeOpts();
+	for (const handler of h.handlers.before_agent_start) {
+		handler({ systemPromptOptions: opts }, h.ctx());
+	}
+	assert.deepEqual(h.activeTools, config.local.tools);
+	assert.deepEqual(opts.selectedTools, config.local.tools);
+});
+
+test("un bloc contextProfile partiel ne casse pas le profil local", () => {
+	const handlers = {};
+	const activeTools = ["read", "bash", "edit", "write", "web_search"];
+	const pi = {
+		on: (name, handler) => { (handlers[name] ??= []).push(handler); return pi; },
+		getSettings: () => ({ contextProfile: { modelOverrides: {} } }),
+		getActiveTools: () => [...activeTools],
+		getAllTools: () => activeTools.map((name) => ({ name })),
+		setActiveTools: (names) => { activeTools.splice(0, activeTools.length, ...names); },
+	};
+	contextProfile(pi);
+	const ctx = { model: lemonade, cwd: "/tmp/project" };
+	for (const handler of handlers.before_agent_start) {
+		handler({ systemPromptOptions: makeOpts() }, ctx);
+	}
+	assert.deepEqual(activeTools, config.local.tools);
+});
+
 test("classifyModel classe les providers locaux et distants", () => {
 	assert.equal(classifyModel(lemonade, config), "local");
 	assert.equal(classifyModel({ provider: "llama.cpp", id: "local-model" }, config), "local");
@@ -179,12 +264,12 @@ test("contextProfile réduit en local et restaure sur bascule vers un modèle di
 	assert.ok(h.handlers.session_start && h.handlers.model_select && h.handlers.before_agent_start);
 
 	for (const handler of h.handlers.session_start) handler({}, h.ctx());
-	assert.deepEqual(h.activeTools, config.local.tools);
 
 	const localOpts = makeOpts();
 	for (const handler of h.handlers.before_agent_start) {
 		handler({ systemPromptOptions: localOpts }, h.ctx());
 	}
+	assert.deepEqual(h.activeTools, config.local.tools);
 	assert.deepEqual(localOpts.selectedTools, config.local.tools);
 	assert.equal(localOpts.skills.length, 1);
 
