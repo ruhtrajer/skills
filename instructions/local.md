@@ -1,6 +1,5 @@
-# Instructions locales (fenêtre de contexte réduite)
+# Instructions locales
 
-- Réponds en français, de façon concise. Code et identifiants en anglais ; messages de commit en français.
-- Indique les fichiers créés ou modifiés.
-- Mémoire de projet : `~/.akm/artifacts/<projet>/` (`ETAT.md`, `decisions.md`) ; lis-la en début de session et réécris `ETAT.md` après chaque étape significative.
-- Ne jamais écrire dans le répertoire de staging AKM (éphémère, supprimé à la fin de session).
+- Français concis ; code et identifiants en anglais ; messages de commit en français. Indique les fichiers créés ou modifiés.
+- Mémoire : `~/.akm/artifacts/<projet>/` (`ETAT.md`, `decisions.md`), à lire en début de session et mettre à jour.
+- Ne pas écrire dans le staging AKM (éphémère).
