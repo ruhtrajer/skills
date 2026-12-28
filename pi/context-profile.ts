@@ -97,13 +97,20 @@ export function applyLocalProfile(
 }
 
 export default function contextProfile(pi: ExtensionAPI): void {
-	const settings = pi.getSettings() as unknown as { contextProfile?: ProfileConfig };
-	const config = settings.contextProfile;
-	if (!config || !Array.isArray(config.localProviders)) return;
+	// pi.getSettings() is unavailable during extension loading; read it lazily
+	// from the first lifecycle event, once the runtime is initialized.
+	let cached: ProfileConfig | undefined;
+	const getConfig = (): ProfileConfig | undefined => {
+		if (!cached) {
+			const settings = pi.getSettings() as unknown as { contextProfile?: ProfileConfig };
+			cached = settings.contextProfile;
+		}
+		return cached;
+	};
 
 	let savedTools: string[] | undefined;
 
-	const narrowTools = () => {
+	const narrowTools = (config: ProfileConfig) => {
 		const current = pi.getActiveTools();
 		const alreadyNarrow =
 			current.length <= config.local.tools.length &&
@@ -122,15 +129,18 @@ export default function contextProfile(pi: ExtensionAPI): void {
 	};
 
 	pi.on("session_start", (_event, ctx: ExtensionContext) => {
-		if (classifyModel(ctx.model, config) === "local") narrowTools();
+		const config = getConfig();
+		if (config && classifyModel(ctx.model, config) === "local") narrowTools(config);
 	});
 
 	pi.on(
 		"model_select",
 		(event: { model: ModelRef; previousModel?: ModelRef }) => {
+			const config = getConfig();
+			if (!config) return;
 			const wasLocal = classifyModel(event.previousModel, config) === "local";
 			const nowLocal = classifyModel(event.model, config) === "local";
-			if (!wasLocal && nowLocal) narrowTools();
+			if (!wasLocal && nowLocal) narrowTools(config);
 			else if (wasLocal && !nowLocal) restoreTools();
 		},
 	);
@@ -138,7 +148,8 @@ export default function contextProfile(pi: ExtensionAPI): void {
 	pi.on(
 		"before_agent_start",
 		(event: { systemPromptOptions: ProfileOptions }, ctx: ExtensionContext) => {
-			if (classifyModel(ctx.model, config) !== "local") return;
+			const config = getConfig();
+			if (!config || classifyModel(ctx.model, config) !== "local") return;
 			applyLocalProfile(event.systemPromptOptions, config, {
 				artifactDir: process.env._AKM_ARTIFACT_DIR,
 			});

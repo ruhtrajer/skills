@@ -81,6 +81,32 @@ function createHarness(settings = { contextProfile: config }) {
 	};
 }
 
+test("contextProfile ne lit les réglages qu'après le chargement de l'extension", () => {
+	let loaded = false;
+	const handlers = {};
+	const pi = {
+		on: (name, handler) => {
+			(handlers[name] ??= []).push(handler);
+			return pi;
+		},
+		getSettings: () => {
+			if (!loaded) throw new Error("Extension runtime not initialized");
+			return { contextProfile: config };
+		},
+		getActiveTools: () => [...config.local.tools],
+		getAllTools: () => config.local.tools.map((name) => ({ name })),
+		setActiveTools: () => {},
+	};
+
+	contextProfile(pi);
+	loaded = true;
+	const opts = makeOpts();
+	for (const handler of handlers.before_agent_start) {
+		handler({ systemPromptOptions: opts }, { model: lemonade, cwd: "/tmp/project" });
+	}
+	assert.equal(opts.skills.length, 1);
+});
+
 test("classifyModel classe les providers locaux et distants", () => {
 	assert.equal(classifyModel(lemonade, config), "local");
 	assert.equal(classifyModel({ provider: "llama.cpp", id: "local-model" }, config), "local");
