@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const agentDir = process.env.PI_CODING_AGENT_DIR ?? path.join(os.homedir(), ".pi/agent");
+const agentDir = process.env.PI_INSTALL_DIR ?? path.join(os.homedir(), ".pi/agent");
 const version = fs.readFileSync(path.join(agentDir, "install/current-version"), "utf8").trim();
 const jitiPath = path.join(agentDir, "install/releases", version, "node_modules/jiti/lib/jiti.mjs");
 const { createJiti } = await import(pathToFileURL(jitiPath).href);
