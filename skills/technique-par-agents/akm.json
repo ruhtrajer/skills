@@ -1,0 +1,7 @@
+{
+  "name": "technique-par-agents",
+  "description": "Architecture multi-agents (Technique 7) pour résoudre des saisines médico-administratives PMSI/CIM-10 (ATIH) et générer une fiche d'avis officielle `fiche_avis_<id>.md`. Utiliser ce skill pour concevoir, implémenter, adapter ou déployer le pipeline complet (extraction OCR hybride, lookup réglementaire exact, débat contradictoire équilibré, arbitre vérificateur quantitatif et rédacteur ATIH).",
+  "tags": [],
+  "core": true,
+  "triggers": {}
+}
