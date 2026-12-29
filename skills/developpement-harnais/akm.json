@@ -1,0 +1,7 @@
+{
+  "name": "developpement-harnais",
+  "description": "Use when designing, building, industrializing, or refactoring a custom enterprise execution harness around a deterministic multi-agent workflow such as `technique-par-agents` (ATIH PMSI/CIM-10 saisines), applying empirical Harness Engineering patterns (arXiv:2609.00006) without heavy agentic frameworks.",
+  "tags": [],
+  "core": true,
+  "triggers": {}
+}
