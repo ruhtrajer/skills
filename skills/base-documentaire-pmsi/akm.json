@@ -1,0 +1,7 @@
+{
+  "name": "base-documentaire-pmsi",
+  "description": "Concevoir, construire, valider et maintenir une base documentaire réglementaire PMSI-MCO en SQLite (CIM-10, Guide MCO, BZH-CoCoA, CCAM à usage PMSI et sources extensibles) versionnée par millésime pour alimenter un workflow T7 (`technique-par-agents`) et son harnais (`developpement-harnais`). Utiliser ce skill pour créer le corpus, intégrer la CCAM, ajouter de nouvelles sources documentaires ou réaliser une mise à jour annuelle de campagne PMSI.",
+  "tags": [],
+  "core": true,
+  "triggers": {}
+}
